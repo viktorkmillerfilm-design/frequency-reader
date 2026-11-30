@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Frequency Reader</title>
+<style>
+  :root {
+    --bg: #0a0a12;
+    --card: #12121c;
+    --accent: #00e5ff;
+    --accent2: #7c4dff;
+    --text: #e0e0ff;
+    --muted: #8888aa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin: 12px 0 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 520px;
+    justify-content: center;
+  }
+  button {
+    background: linear-gradient(135deg, #00bcd4, #7c4dff);
+    border: none;
+    color: white;
+    padding: 12px 28px;
+    border-radius: 999px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  #status {
+    font-size: 0.9rem;
+    color: var(--muted);
+    min-height: 1.2em;
+    margin-bottom: 8px;
+  }
+  .display {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 520px;
+    text-align: center;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  .freq-value {
+    font-size: 3.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1px;
+    background: linear-gradient(90deg, #00e5ff, #b388ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .freq-unit { font-size: 1.4rem; color: var(--muted); margin-left: 4px; }
+  .info-row {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 12px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .info-row strong { color: var(--text); }
+  canvas {
+    width: 100%;
+    max-width: 520px;
+    height: 280px;
+    background: #0d0d16;
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .legend {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 4px;
+  }
+  footer {
+    margin-top: auto;
+    padding: 20px 0 10px;
+    font-size: 0.75rem;
+    color: #555;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <h1>Frequency Reader</h1>
+  <div class="subtitle">Real-time audio spectrum analyzer</div>
+
+  <div class="controls">
+    <button id="startBtn">Start Listening</button>
+    <button id="stopBtn" disabled>Stop</button>
+  </div>
+  <div id="status">Tap Start and allow microphone access</div>
+
+  <div class="display">
+    <div>
+      <span class="freq-value" id="dominant">—</span>
+      <span class="freq-unit">Hz</span>
+    </div>
+    <div class="info-row">
+      <div>Peak: <strong id="peak">—</strong></div>
+      <div>Volume: <strong id="volume">—</strong></div>
+      <div>Note: <strong id="note">—</strong></div>
+    </div>
+  </div>
+
+  <canvas id="spectrum"></canvas>
+  <div class="legend">Frequency spectrum (logarithmic scale, 20 Hz – 20 kHz)</div>
+
+  <footer>Works in modern browsers · Microphone required · Local only</footer>
+
+<script>
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const statusEl = document.getElementById('status');
+const dominantEl = document.getElementById('dominant');
+const peakEl = document.getElementById('peak');
+const volumeEl = document.getElementById('volume');
+const noteEl = document.getElementById('note');
+const canvas = document.getElementById('spectrum');
+const ctx = canvas.getContext('2d');
+
+let audioCtx, analyser, source, stream, animationId;
+let isRunning = false;
+
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+function freqToNote(freq) {
+  if (freq < 20 || freq > 20000) return '—';
+  const noteNum = 12 * Math.log2(freq / 440) + 69;
+  const rounded = Math.round(noteNum);
+  const name = NOTE_NAMES[rounded % 12];
+  const octave = Math.floor(rounded / 12) - 1;
+  const cents = Math.round((noteNum - rounded) * 100);
+  return `${name}${octave}${cents > 0 ? '+' : ''}${cents}`;
+}
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+async function start() {
+  try {
+    statusEl.textContent = 'Requesting microphone...';
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 8192;
+    analyser.smoothingTimeConstant = 0.8;
+    source = audioCtx.createMediaStreamSource(stream);
+    source.connect(analyser);
+
+    isRunning = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    statusEl.textContent = 'Listening...';
+    draw();
+  } catch (err) {
+    statusEl.textContent = 'Microphone access denied or unavailable';
+    console.error(err);
+  }
+}
+
+function stop() {
+  isRunning = false;
+  if (animationId) cancelAnimationFrame(animationId);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close();
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  statusEl.textContent = 'Stopped';
+  dominantEl.textContent = '—';
+  peakEl.textContent = '—';
+  volumeEl.textContent = '—';
+  noteEl.textContent = '—';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+startBtn.addEventListener('click', start);
+stopBtn.addEventListener('click', stop);
+
+function draw() {
+  if (!isRunning) return;
+  animationId = requestAnimationFrame(draw);
+
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteFrequencyData(dataArray);
+
+  const width = canvas.getBoundingClientRect().width;
+  const height = canvas.getBoundingClientRect().height;
+
+  ctx.clearRect(0, 0, width, height);
+
+  // Find dominant and peak
+  let maxVal = 0, maxIndex = 0, sum = 0;
+  for (let i = 0; i < bufferLength; i++) {
+    const v = dataArray[i];
+    sum += v;
+    if (v > maxVal) {
+      maxVal = v;
+      maxIndex = i;
+    }
+  }
+  const sampleRate = audioCtx.sampleRate;
+  const nyquist = sampleRate / 2;
+  const dominantFreq = (maxIndex * nyquist) / bufferLength;
+  const avg = sum / bufferLength;
+  const volumeDb = maxVal > 0 ? Math.round(20 * Math.log10(maxVal / 255) + 0) : -100; // rough
+
+  dominantEl.textContent = dominantFreq > 20 ? Math.round(dominantFreq) : '—';
+  peakEl.textContent = Math.round(dominantFreq) + ' Hz';
+  volumeEl.textContent = avg > 5 ? Math.round((avg / 255) * 100) + '%' : '—';
+  noteEl.textContent = freqToNote(dominantFreq);
+
+  // Draw log-scale spectrum
+  const barCount = 96;
+  const barWidth = width / barCount;
+  const minFreq = 20;
+  const maxFreq = 20000;
+  const minLog = Math.log10(minFreq);
+  const maxLog = Math.log10(maxFreq);
+
+  for (let i = 0; i < barCount; i++) {
+    const t = i / (barCount - 1);
+    const logFreq = minLog + t * (maxLog - minLog);
+    const freq = Math.pow(10, logFreq);
+    const bin = Math.round((freq / nyquist) * bufferLength);
+    const value = bin < bufferLength ? dataArray[bin] : 0;
+    const barHeight = (value / 255) * height * 0.95;
+
+    const hue = 180 + t * 120; // cyan to purple
+    ctx.fillStyle = `hsla(${hue}, 85%, 60%, 0.9)`;
+    ctx.fillRect(i * barWidth + 1, height - barHeight, barWidth - 2, barHeight);
+  }
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  for (let f of [100, 1000, 10000]) {
+    const t = (Math.log10(f) - minLog) / (maxLog - minLog);
+    const x = t * width;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+}
+</script>
+</body>
+</html>
