@@ -1,286 +1,206 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Frequency Reader</title>
-<style>
-  :root {
-    --bg: #0a0a12;
-    --card: #12121c;
-    --accent: #00e5ff;
-    --accent2: #7c4dff;
-    --text: #e0e0ff;
-    --muted: #8888aa;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 16px;
-  }
-  h1 {
-    font-size: 1.6rem;
-    font-weight: 600;
-    margin: 12px 0 4px;
-    background: linear-gradient(90deg, var(--accent), var(--accent2));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
-  .controls {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 16px;
-    width: 100%;
-    max-width: 520px;
-    justify-content: center;
-  }
-  button {
-    background: linear-gradient(135deg, #00bcd4, #7c4dff);
-    border: none;
-    color: white;
-    padding: 12px 28px;
-    border-radius: 999px;
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform 0.1s, opacity 0.2s;
-  }
-  button:active { transform: scale(0.96); }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  #status {
-    font-size: 0.9rem;
-    color: var(--muted);
-    min-height: 1.2em;
-    margin-bottom: 8px;
-  }
-  .display {
-    background: var(--card);
-    border-radius: 16px;
-    padding: 16px 20px;
-    margin-bottom: 16px;
-    width: 100%;
-    max-width: 520px;
-    text-align: center;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
-  }
-  .freq-value {
-    font-size: 3.2rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -1px;
-    background: linear-gradient(90deg, #00e5ff, #b388ff);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .freq-unit { font-size: 1.4rem; color: var(--muted); margin-left: 4px; }
-  .info-row {
-    display: flex;
-    justify-content: space-around;
-    margin-top: 12px;
-    font-size: 0.9rem;
-    color: var(--muted);
-  }
-  .info-row strong { color: var(--text); }
-  canvas {
-    width: 100%;
-    max-width: 520px;
-    height: 280px;
-    background: #0d0d16;
-    border-radius: 12px;
-    margin-bottom: 12px;
-  }
-  .legend {
-    font-size: 0.75rem;
-    color: var(--muted);
-    text-align: center;
-    margin-top: 4px;
-  }
-  footer {
-    margin-top: auto;
-    padding: 20px 0 10px;
-    font-size: 0.75rem;
-    color: #555;
-    text-align: center;
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acoustic Doppler Sonar</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0f17;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 8px; }
+    p { color: #94a3b8; font-size: 0.9rem; text-align: center; max-width: 500px; margin-bottom: 20px; }
+    .controls { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.stop { background: #dc2626; }
+    canvas {
+      width: 100%;
+      max-width: 700px;
+      height: 300px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+    }
+    .status {
+      margin-top: 16px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #38bdf8;
+      height: 28px;
+    }
+  </style>
 </head>
 <body>
-  <h1>Frequency Reader</h1>
-  <div class="subtitle">Real-time audio spectrum analyzer</div>
+
+  <h1>Ultrasonic Doppler Sonar (19 kHz)</h1>
+  <p>Turn your volume up to ~60%. Wave your hand toward and away from your screen/mic to see frequency shifts around the center 19 kHz peak.</p>
 
   <div class="controls">
-    <button id="startBtn">Start Listening</button>
-    <button id="stopBtn" disabled>Stop</button>
-  </div>
-  <div id="status">Tap Start and allow microphone access</div>
-
-  <div class="display">
-    <div>
-      <span class="freq-value" id="dominant">—</span>
-      <span class="freq-unit">Hz</span>
-    </div>
-    <div class="info-row">
-      <div>Peak: <strong id="peak">—</strong></div>
-      <div>Volume: <strong id="volume">—</strong></div>
-      <div>Note: <strong id="note">—</strong></div>
-    </div>
+    <button id="toggleBtn">Start Sonar</button>
   </div>
 
-  <canvas id="spectrum"></canvas>
-  <div class="legend">Frequency spectrum (logarithmic scale, 20 Hz – 20 kHz)</div>
+  <canvas id="sonarCanvas" width="700" height="300"></canvas>
+  <div class="status" id="motionStatus">Ready</div>
 
-  <footer>Works in modern browsers · Microphone required · Local only</footer>
+  <script>
+    const toggleBtn = document.getElementById('toggleBtn');
+    const canvas = document.getElementById('sonarCanvas');
+    const ctx = canvas.getContext('2d');
+    const motionStatus = document.getElementById('motionStatus');
 
-<script>
-const startBtn = document.getElementById('startBtn');
-const stopBtn = document.getElementById('stopBtn');
-const statusEl = document.getElementById('status');
-const dominantEl = document.getElementById('dominant');
-const peakEl = document.getElementById('peak');
-const volumeEl = document.getElementById('volume');
-const noteEl = document.getElementById('note');
-const canvas = document.getElementById('spectrum');
-const ctx = canvas.getContext('2d');
+    let audioCtx = null;
+    let oscillator = null;
+    let analyser = null;
+    let micStream = null;
+    let animationId = null;
+    let isRunning = false;
 
-let audioCtx, analyser, source, stream, animationId;
-let isRunning = false;
+    const CARRIER_FREQ = 19000; // 19 kHz near-ultrasonic ping
+    const BANDWIDTH = 600;      // Display +/- 600 Hz around 19 kHz
 
-const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    toggleBtn.addEventListener('click', async () => {
+      if (isRunning) {
+        stopSonar();
+      } else {
+        await startSonar();
+      }
+    });
 
-function freqToNote(freq) {
-  if (freq < 20 || freq > 20000) return '—';
-  const noteNum = 12 * Math.log2(freq / 440) + 69;
-  const rounded = Math.round(noteNum);
-  const name = NOTE_NAMES[rounded % 12];
-  const octave = Math.floor(rounded / 12) - 1;
-  const cents = Math.round((noteNum - rounded) * 100);
-  return `${name}${octave}${cents > 0 ? '+' : ''}${cents}`;
-}
+    async function startSonar() {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-function resizeCanvas() {
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = rect.width * dpr;
-  canvas.height = rect.height * dpr;
-  ctx.scale(dpr, dpr);
-}
-resizeCanvas();
-window.addEventListener('resize', resizeCanvas);
+        // 1. Request raw mic input with echoCancellation disabled
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
 
-async function start() {
-  try {
-    statusEl.textContent = 'Requesting microphone...';
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 8192;
-    analyser.smoothingTimeConstant = 0.8;
-    source = audioCtx.createMediaStreamSource(stream);
-    source.connect(analyser);
+        const micSource = audioCtx.createMediaStreamSource(micStream);
 
-    isRunning = true;
-    startBtn.disabled = true;
-    stopBtn.disabled = false;
-    statusEl.textContent = 'Listening...';
-    draw();
-  } catch (err) {
-    statusEl.textContent = 'Microphone access denied or unavailable';
-    console.error(err);
-  }
-}
+        // 2. High-resolution FFT analyser (16384 bins gives ~2.9 Hz resolution at 48kHz)
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 16384;
+        analyser.smoothingTimeConstant = 0.4;
+        micSource.connect(analyser);
 
-function stop() {
-  isRunning = false;
-  if (animationId) cancelAnimationFrame(animationId);
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  if (audioCtx) audioCtx.close();
-  startBtn.disabled = false;
-  stopBtn.disabled = true;
-  statusEl.textContent = 'Stopped';
-  dominantEl.textContent = '—';
-  peakEl.textContent = '—';
-  volumeEl.textContent = '—';
-  noteEl.textContent = '—';
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-}
+        // 3. Emit continuous 19 kHz ultrasonic wave
+        oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(CARRIER_FREQ, audioCtx.currentTime);
+        gainNode.gain.setValueAtTime(0.4, audioCtx.currentTime);
 
-startBtn.addEventListener('click', start);
-stopBtn.addEventListener('click', stop);
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.start();
 
-function draw() {
-  if (!isRunning) return;
-  animationId = requestAnimationFrame(draw);
-
-  const bufferLength = analyser.frequencyBinCount;
-  const dataArray = new Uint8Array(bufferLength);
-  analyser.getByteFrequencyData(dataArray);
-
-  const width = canvas.getBoundingClientRect().width;
-  const height = canvas.getBoundingClientRect().height;
-
-  ctx.clearRect(0, 0, width, height);
-
-  // Find dominant and peak
-  let maxVal = 0, maxIndex = 0, sum = 0;
-  for (let i = 0; i < bufferLength; i++) {
-    const v = dataArray[i];
-    sum += v;
-    if (v > maxVal) {
-      maxVal = v;
-      maxIndex = i;
+        isRunning = true;
+        toggleBtn.textContent = 'Stop Sonar';
+        toggleBtn.classList.add('stop');
+        draw();
+      } catch (err) {
+        alert('Microphone error: ' + err.message);
+      }
     }
-  }
-  const sampleRate = audioCtx.sampleRate;
-  const nyquist = sampleRate / 2;
-  const dominantFreq = (maxIndex * nyquist) / bufferLength;
-  const avg = sum / bufferLength;
-  const volumeDb = maxVal > 0 ? Math.round(20 * Math.log10(maxVal / 255) + 0) : -100; // rough
 
-  dominantEl.textContent = dominantFreq > 20 ? Math.round(dominantFreq) : '—';
-  peakEl.textContent = Math.round(dominantFreq) + ' Hz';
-  volumeEl.textContent = avg > 5 ? Math.round((avg / 255) * 100) + '%' : '—';
-  noteEl.textContent = freqToNote(dominantFreq);
+    function stopSonar() {
+      isRunning = false;
+      if (animationId) cancelAnimationFrame(animationId);
+      if (oscillator) { oscillator.stop(); oscillator.disconnect(); }
+      if (micStream) micStream.getTracks().forEach(track => track.stop());
+      if (audioCtx) audioCtx.close();
 
-  // Draw log-scale spectrum
-  const barCount = 96;
-  const barWidth = width / barCount;
-  const minFreq = 20;
-  const maxFreq = 20000;
-  const minLog = Math.log10(minFreq);
-  const maxLog = Math.log10(maxFreq);
+      toggleBtn.textContent = 'Start Sonar';
+      toggleBtn.classList.remove('stop');
+      motionStatus.textContent = 'Stopped';
+    }
 
-  for (let i = 0; i < barCount; i++) {
-    const t = i / (barCount - 1);
-    const logFreq = minLog + t * (maxLog - minLog);
-    const freq = Math.pow(10, logFreq);
-    const bin = Math.round((freq / nyquist) * bufferLength);
-    const value = bin < bufferLength ? dataArray[bin] : 0;
-    const barHeight = (value / 255) * height * 0.95;
+    function draw() {
+      if (!isRunning) return;
+      animationId = requestAnimationFrame(draw);
 
-    const hue = 180 + t * 120; // cyan to purple
-    ctx.fillStyle = `hsla(${hue}, 85%, 60%, 0.9)`;
-    ctx.fillRect(i * barWidth + 1, height - barHeight, barWidth - 2, barHeight);
-  }
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      analyser.getByteFrequencyData(dataArray);
 
-  // Grid lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 1;
-  for (let f of [100, 1000, 10000]) {
-    const t = (Math.log10(f) - minLog) / (maxLog - minLog);
-    const x = t * width;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
-    ctx.stroke();
-  }
-}
-</script>
+      const nyquist = audioCtx.sampleRate / 2;
+      const hzPerBin = nyquist / bufferLength;
+
+      const centerBin = Math.round(CARRIER_FREQ / hzPerBin);
+      const binRadius = Math.round(BANDWIDTH / hzPerBin);
+      const startBin = Math.max(0, centerBin - binRadius);
+      const endBin = Math.min(bufferLength - 1, centerBin + binRadius);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw center 19 kHz reference line
+      const centerX = canvas.width / 2;
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(centerX, 0);
+      ctx.lineTo(centerX, canvas.height);
+      ctx.stroke();
+
+      // Draw frequency spectrum around 19 kHz
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      let leftEnergy = 0;  // Moving away (lower frequency)
+      let rightEnergy = 0; // Moving toward (higher frequency)
+      const deadZone = 4;  // Ignore stationary carrier peak
+
+      const totalBins = endBin - startBin;
+      for (let i = startBin; i <= endBin; i++) {
+        const val = dataArray[i];
+        const x = ((i - startBin) / totalBins) * canvas.width;
+        const y = canvas.height - (val / 255) * canvas.height;
+
+        if (i === startBin) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+
+        if (i < centerBin - deadZone && val > 35) leftEnergy += val;
+        if (i > centerBin + deadZone && val > 35) rightEnergy += val;
+      }
+      ctx.stroke();
+
+      // Detect Doppler motion direction
+      if (rightEnergy > leftEnergy + 150) {
+        motionStatus.textContent = '⬅️ Moving TOWARD sensor (Blue Shift)';
+        motionStatus.style.color = '#34d399';
+      } else if (leftEnergy > rightEnergy + 150) {
+        motionStatus.textContent = '➡️ Moving AWAY from sensor (Red Shift)';
+        motionStatus.style.color = '#f87171';
+      } else {
+        motionStatus.textContent = 'Stationary (19.0 kHz Carrier Locked)';
+        motionStatus.style.color = '#94a3b8';
+      }
+    }
+  </script>
 </body>
 </html>
